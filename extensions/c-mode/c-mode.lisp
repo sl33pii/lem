@@ -81,7 +81,7 @@
           :do (unless (let ((p (character-offset (line-start p) i)))
                         (check-type p point)
                         (in-string-or-comment-p p))
-                (return i)))))
+              (return i)))))
 
 (defun dangling-start-p (p)
   (let ((str (looking-at p "(?:do|else\\s+if|else|for|if|switch|while)\\s*")))
@@ -96,26 +96,26 @@
   (if (member #\( (pps-state-paren-stack state)) t nil))
 
 (defun unbalanced-indent (p indent start)
-  (flet ((jmp-start-paren (p)
-           (loop
-             (scan-lists p -1 1)
-             (when (eql #\( (character-at p))
-               (return)))))
-    (let ((state))
-      (%indent p indent)
-      (jmp-start-paren p)
-      (let ((indent1 (1+ (point-column p))))
-        (loop
-          (unless (line-offset p 1) (return-from unbalanced-indent nil))
-          (%indent p indent1)
-          (unless (unbalanced-p (setf state
-                                      (parse-partial-sexp (copy-point start :temporary)
-                                                          (line-end p))))
-            (return))
-          (with-point ((p p))
-            (jmp-start-paren p)
-            (setf indent1 (1+ (point-column p)))))
-        state))))
+  (let ((state))
+    (%indent p indent)
+    (loop
+      (unless (line-offset p 1) (return-from unbalanced-indent nil))
+      (%indent p (with-point ((p p))
+                   (let ((closing-brace-p (eql #\} (character-at (back-to-indentation p)))))
+                     (line-start p)
+                     (loop
+                       (scan-lists p -1 1)
+                       (case (character-at p)
+                         (#\( (return (1+ (point-column p))))
+                         (#\{ (return (+ (point-column (back-to-indentation p))
+                                         (if closing-brace-p
+                                             0
+                                             (variable-value 'indent-size :default p))))))))))
+      (unless (unbalanced-p (setf state
+                                  (parse-partial-sexp (copy-point start :temporary)
+                                                      (line-end p))))
+        (return)))
+    state))
 
 (defun cond-op-line-p (p limit)
   (and (not (delimiter-line-p p))
