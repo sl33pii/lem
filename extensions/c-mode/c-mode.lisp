@@ -95,22 +95,25 @@
 (defun unbalanced-p (state)
   (if (member #\( (pps-state-paren-stack state)) t nil))
 
+(defun continuation-indent (p)
+  (with-point ((p p))
+    (let ((closing-brace-p (eql #\} (character-at (back-to-indentation p)))))
+      (line-start p)
+      (loop
+        (scan-lists p -1 1)
+        (case (character-at p)
+          (#\( (return (1+ (point-column p))))
+          (#\{ (return (+ (point-column (back-to-indentation p))
+                          (if closing-brace-p
+                              0
+                              (variable-value 'indent-size :default p))))))))))
+
 (defun unbalanced-indent (p indent start)
   (let ((state))
     (%indent p indent)
     (loop
       (unless (line-offset p 1) (return-from unbalanced-indent nil))
-      (%indent p (with-point ((p p))
-                   (let ((closing-brace-p (eql #\} (character-at (back-to-indentation p)))))
-                     (line-start p)
-                     (loop
-                       (scan-lists p -1 1)
-                       (case (character-at p)
-                         (#\( (return (1+ (point-column p))))
-                         (#\{ (return (+ (point-column (back-to-indentation p))
-                                         (if closing-brace-p
-                                             0
-                                             (variable-value 'indent-size :default p))))))))))
+      (%indent p (continuation-indent p))
       (unless (unbalanced-p (setf state
                                   (parse-partial-sexp (copy-point start :temporary)
                                                       (line-end p))))

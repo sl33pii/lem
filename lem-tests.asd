@@ -15,6 +15,7 @@
                "lem-incident-recorder"
                "lem-wat-mode"
                "lem-nix-mode"
+               "lem-c-mode"
                "lem-clojure-mode"
                "lem-typst-mode"
                "lem-terminal"
@@ -74,6 +75,7 @@
                (:file "popup-menu")
                (:file "prompt")
                (:file "cursors")
+               (:file "c-mode")
                (:file "isearch")
                (:file "self-insert-command")
                (:file "interp")
